@@ -36,7 +36,7 @@ import RadialAreaChart from "../component/Charts/RadialAreaChart.jsx";
 
 
 
-import Boxplot from "../component/Charts/Boxplot.jsx";
+import Boxplot from "../component/Charts/Boxplot.jsx"; 
 import GroupBarChart from "../component/Charts/GroupBarChart.jsx";
 import HierarchicalEdgeBounding from "../component/Charts/HierarchicalEdgeBounding.jsx";
 import Histogram from "../component/Charts/Histogram.jsx";
@@ -71,6 +71,45 @@ import GradientEncodingLineChart from "../component/Charts/GradientEncodingLineC
 import ThresholdEncodingLineChart from "../component/Charts/ThresholdEncodingLineChart.jsx";
 import ParallelCoordinates from "../component/Charts/ParallelCoordinates.jsx";
 import InequalityChart from "../component/Charts/InequalityChart.jsx";
+import NZTouristsChart from "../component/Charts/NZTouristsChart.jsx";
+import SeaIceExtent from "../component/Charts/SeaIceExtent.jsx";
+import AreaChart from "../component/Charts/AreaChart.jsx";
+import AreaWithMissingData from "../component/Charts/AreaWithMissingData.jsx";
+import StackedAreaChart from "../component/Charts/StackedAreaChart.jsx";
+import NormalizedStackedAreaChart from "../component/Charts/NormalizedStackedAreaChart.jsx";
+import USPopulationNormalized from "../component/Charts/USPopulationNormalized.jsx";
+import Streamgraph from "../component/Charts/Streamgraph.jsx";
+import DifferenceChart from "../component/Charts/DifferenceChart.jsx";
+import BandChart from "../component/Charts/BandChart.jsx";
+import RidgelinePlot from "../component/Charts/RadialAreaChart.jsx";
+import HorizonChart from "../component/Charts/HorizonChart.jsx";
+import RealtimeHorizonChart from "../component/Charts/RealtimeHorizonChart.jsx";
+import Scatterplot from "../component/Charts/Scatterplot.jsx";
+import ScatterplotShapes from "../component/Charts/ScatterplotShapes.jsx";
+import ScatterplotMatrix from "../component/Charts/ScatterplotMatrix.jsx";
+import DotPlot from "../component/Charts/DotPlot.jsx";
+import GlobalTemperatureTrends from "../component/Charts/GlobalTemperatureTrends.jsx";
+import BubbleMap from "../component/Charts/BubbleMap.jsx";
+import SpikeMap from "../component/Charts/SpikeMap.jsx";
+import BubbleChart from "../component/Charts/BubbleChart.jsx";
+import BeeswarmChart from "../component/Charts/BeeswarmChart.jsx";
+import PercentChangeLineChart from "../component/Charts/PercentChangeLineChart.jsx";
+import CalendarHeatmap from "../component/Charts/CalendarHeatmap.jsx";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -533,6 +572,8 @@ return (
       </div>
 
 
+
+
    <div className="space-y-12">
   <div className="bg-white p-6 rounded-lg shadow">
     <ChordChart />
@@ -656,6 +697,99 @@ return (
 <div style={{margin:40}}>
   <ParallelCoordinates />
 </div>
+
+<div style={{margin:40}}>
+  <NZTouristsChart />
+</div>
+<div style={{margin:40}}>
+  <SeaIceExtent />
+</div>
+<div style={{margin:40}}>
+  <AreaChart />
+</div>
+<div style={{margin:40}}>
+  <AreaWithMissingData />
+</div>
+<div style={{margin:40}}>
+  <StackedAreaChart />
+</div>
+<div style={{margin:40}}>
+  <NormalizedStackedAreaChart />
+</div>
+<div style={{margin:40}}>
+  <USPopulationNormalized />
+</div>
+
+<div style={{margin:40}}>
+  <Streamgraph />
+</div>
+<div style={{margin:40}}>
+  <DifferenceChart />
+</div>
+
+<div style={{margin:40}}>
+  <BandChart />
+</div>
+
+<div style={{margin:40}}>
+  <RidgelinePlot />
+</div>
+<div style={{margin:40}}>
+  <HorizonChart />
+</div>
+
+<div style={{margin:40}}>
+  <RealtimeHorizonChart />
+</div>
+ 
+<div style={{margin:40}}>
+  <Scatterplot />
+</div>
+<div style={{margin:40}}>
+  <ScatterplotShapes />
+</div>
+<div style={{margin:40}}>
+  <ScatterplotMatrix />
+</div>
+<div style={{margin:40}}>
+  <DotPlot />
+</div>
+<div style={{margin:40}}>
+  <GlobalTemperatureTrends />
+</div>
+<div style={{margin:40}}>
+  <BubbleMap />
+</div>
+<div style={{margin:40}}>
+  <SpikeMap />
+</div>
+<div style={{margin:40}}>
+  <BubbleChart />
+</div>
+<div style={{margin:40}}>
+  <BeeswarmChart />
+</div>
+<div style={{margin:40}}>
+  <PercentChangeLineChart />
+</div>
+
+<div style={{margin:40}}>
+  <CalendarHeatmap />
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

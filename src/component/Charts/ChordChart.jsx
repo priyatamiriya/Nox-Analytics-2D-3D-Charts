@@ -10,7 +10,7 @@ const ChordChart = () => {
     const outerRadius = Math.min(width, height) * 0.45;
     const innerRadius = outerRadius - 30;
 
-    d3.csv("/limkar-chord-data.csv").then(rows => {
+    d3.csv("/limkar-chord-data.csv").then(rows => { 
       // Build unique names
       const names = Array.from(
         new Set(rows.flatMap(d => [d.source, d.target]))
