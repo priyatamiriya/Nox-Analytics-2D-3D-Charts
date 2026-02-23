@@ -1,137 +1,204 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
+import * as THREE from "three";
+
+/* 🎨 COLOR THEMES */
+const COLOR_THEMES = {
+  Classic: {
+    "CD": 0x2563eb,
+    "Vinyl": 0x16a34a,
+    "Download": 0xea580c,
+    "Streaming": 0x7c3aed,
+  },
+  Warm: {
+    "CD": 0xf97316,
+    "Vinyl": 0xfacc15,
+    "Download": 0xef4444,
+    "Streaming": 0xa855f7,
+  }
+};
 
 const MusicRevenueStackedBar = () => {
-  const ref = useRef(null);
+  const svgRef = useRef(null);
+  const threeRef = useRef(null);
 
+  const [view, setView] = useState("2D");
+  const [theme, setTheme] = useState("Classic");
+
+  /* ========================= 2D STACKED BAR ========================= */
   useEffect(() => {
-    const svg = d3.select(ref.current);
+    if (view !== "2D") return;
+
+    const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
 
-    const width = 928;
+    const width = 900;
     const height = 500;
-    const marginTop = 20;
-    const marginRight = 30;
-    const marginBottom = 30;
-    const marginLeft = 30;
+    const margin = { top: 40, right: 20, bottom: 40, left: 60 };
 
-    //  COLORS (same as Observable)
-    const colors = new Map([
-      ["LP/EP", "#2A5784"],
-      ["Vinyl Single", "#43719F"],
-      ["8 - Track", "#5B8DB8"],
-      ["Cassette", "#7AAAD0"],
-      ["Cassette Single", "#9BC7E4"],
-      ["Other Tapes", "#BADDF1"],
-      ["Kiosk", "#E1575A"],
-      ["CD", "#EE7423"],
-      ["CD Single", "#F59D3D"],
-      ["SACD", "#FFC686"],
-      ["DVD Audio", "#9D7760"],
-      ["Music Video (Physical)", "#F1CF63"],
-      ["Download Album", "#7C4D79"],
-      ["Download Single", "#9B6A97"],
-      ["Ringtones & Ringbacks", "#BE89AC"],
-      ["Download Music Video", "#D5A5C4"],
-      ["Other Digital", "#EFC9E6"],
-      ["Synchronization", "#BBB1AC"],
-      ["Paid Subscription", "#24693D"],
-      ["On-Demand Streaming (Ad-Supported)", "#398949"],
-      ["Other Ad-Supported Streaming", "#61AA57"],
-      ["SoundExchange Distributions", "#7DC470"],
-      ["Limited Tier Paid Subscription", "#B4E0A7"]
-    ]);
+    svg.attr("width", width).attr("height", height);
 
-    //  LOAD LIVE CSV
     d3.csv("/music.csv").then(raw => {
       const data = raw.map(d => ({
-        name: d.Format,
         year: +d.Year,
+        format: d.Format,
         value: +d["Revenue (Inflation Adjusted)"]
       }));
 
-      // rollup same as Observable
-      const rolled = d3.rollup(
-        data,
-        ([d]) => d,
-        d => d.year,
-        d => d.name
-      );
+      const formats = Array.from(new Set(data.map(d => d.format)));
+      const years = Array.from(new Set(data.map(d => d.year))).sort();
 
-      // stack
-      const stack = d3.stack()
-        .keys(colors.keys())
-        .value((group, key) => group.get(key)?.value || 0)
-        .order(d3.stackOrderReverse);
+      const stackedData = d3.stack()
+        .keys(formats)
+        .value((year, key) =>
+          data.find(d => d.year === year && d.format === key)?.value || 0
+        )(years);
 
-      const series = stack(rolled.values())
-        .map(s => (s.forEach(d => d.data = d.data.get(s.key)), s));
-
-      const years = Array.from(rolled.keys()).sort(d3.ascending);
-
-      // scales
       const x = d3.scaleBand()
         .domain(years)
-        .range([marginLeft, width - marginRight])
-        .padding(0.1);
+        .range([margin.left, width - margin.right])
+        .padding(0.2);
 
       const y = d3.scaleLinear()
-        .domain([0, d3.max(series, s => d3.max(s, d => d[1]))])
+        .domain([0, d3.max(stackedData, s => d3.max(s, d => d[1]))])
         .nice()
-        .range([height - marginBottom, marginTop]);
+        .range([height - margin.bottom, margin.top]);
 
       const color = d3.scaleOrdinal()
-        .domain(colors.keys())
-        .range(colors.values());
+        .domain(formats)
+        .range(formats.map(f => COLOR_THEMES[theme][f] || 0x999999)
+          .map(c => d3.color(`#${c.toString(16)}`)));
 
-      svg
-        .attr("viewBox", `0 0 ${width} ${height}`)
-        .style("max-width", "100%")
-        .style("background", "white");
-
-      const formatRevenue = x =>
-        x / 1e9 >= 1 ? `${(x / 1e9).toFixed(2)}B` : `${(x / 1e6).toFixed(0)}M`;
-
-      //  BARS
       svg.append("g")
         .selectAll("g")
-        .data(series)
+        .data(stackedData)
         .join("g")
         .attr("fill", d => color(d.key))
         .selectAll("rect")
         .data(d => d)
         .join("rect")
-        .attr("x", d => x(d.data.year))
+        .attr("x", d => x(d.data))
         .attr("y", d => y(d[1]))
         .attr("height", d => y(d[0]) - y(d[1]))
         .attr("width", x.bandwidth())
         .append("title")
-        .text(d =>
-`${d.data.name}, ${d.data.year}
-${formatRevenue(d.data.value)}`
-        );
-
-      // axes
-      svg.append("g")
-        .attr("transform", `translate(0,${height - marginBottom})`)
-        .call(d3.axisBottom(x).tickSizeOuter(0));
+        .text(d => `${d[1] - d[0]}`);
 
       svg.append("g")
-        .attr("transform", `translate(${marginLeft},0)`)
-        .call(d3.axisLeft(y).tickFormat(d => (d / 1e9).toFixed(0)))
-        .call(g => g.select(".domain").remove())
-        .call(g =>
-          g.select(".tick:last-of-type text")
-            .clone()
-            .attr("x", 3)
-            .attr("text-anchor", "start")
-            .attr("font-weight", "bold")
-            .text("Revenue (billions, adj.)")
-        );
+        .attr("transform", `translate(0,${height - margin.bottom})`)
+        .call(d3.axisBottom(x));
+
+      svg.append("g")
+        .attr("transform", `translate(${margin.left},0)`)
+        .call(d3.axisLeft(y));
     });
-  }, []);
+  }, [view, theme]);
 
-  return <svg ref={ref} />;
+  /* ========================= REAL 3D STACKED BAR ========================= */
+  useEffect(() => {
+    if (view !== "3D") return;
+
+    threeRef.current.innerHTML = "";
+
+    const width = 900;
+    const height = 500;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xffffff);
+
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+    camera.position.set(14, 14, 20);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(width, height);
+    threeRef.current.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const light = new THREE.DirectionalLight(0xffffff, 0.8);
+    light.position.set(10, 20, 10);
+    scene.add(light);
+
+    // REAL XYZ AXIS
+    scene.add(new THREE.AxesHelper(10));
+
+    d3.csv("/music.csv").then(raw => {
+      const data = raw.map(d => ({
+        year: +d.Year,
+        format: d.Format,
+        value: +d["Revenue (Inflation Adjusted)"]
+      }));
+
+      const years = Array.from(new Set(data.map(d => d.year))).sort();
+      const formats = Array.from(new Set(data.map(d => d.format)));
+
+      years.forEach((year, xIndex) => {
+        let yOffset = 0;
+
+        formats.forEach(format => {
+          const record = data.find(
+            d => d.year === year && d.format === format
+          );
+          if (!record) return;
+
+          const heightY = record.value * 0.000000002;
+
+          const bar = new THREE.Mesh(
+            new THREE.BoxGeometry(0.8, heightY, 0.8),
+            new THREE.MeshStandardMaterial({
+              color: COLOR_THEMES[theme][format] || 0x999999
+            })
+          );
+
+          bar.position.set(
+            xIndex * 1.2,
+            yOffset + heightY / 2,
+            0
+          );
+
+          yOffset += heightY;
+          scene.add(bar);
+        });
+      });
+    });
+
+    const animate = () => {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    };
+    animate();
+  }, [view, theme]);
+
+  return (
+    <div className="bg-white p-6 rounded-lg shadow">
+      <h2 className="text-lg font-semibold mb-4">
+        Music Revenue – Stacked Bar 
+      </h2>
+
+      {/* CONTROLS */}
+      <div className="flex gap-6 mb-4">
+        <div>
+          <label><b>View:</b></label>
+          <select value={view} onChange={e => setView(e.target.value)}>
+            <option value="2D">2D</option>
+            <option value="3D">3D</option>
+          </select>
+        </div>
+
+        <div>
+          <label><b>Color Theme:</b></label>
+          <select value={theme} onChange={e => setTheme(e.target.value)}>
+            {Object.keys(COLOR_THEMES).map(t => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {view === "2D" && <svg ref={svgRef} />}
+      {view === "3D" && <div ref={threeRef} />}
+    </div>
+  );
 };
 
 export default MusicRevenueStackedBar;

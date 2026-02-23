@@ -44,6 +44,9 @@ import PannableChart from "../component/Charts/Pannablechart.jsx";
 import Line from "../component/Charts/Line.jsx";
 import MovingAverageChart from "../component/Charts/Movingaverage.jsx";
 import StackedtoGroupedBarCharts from "../component/Charts/StackedtoGroupedBarCharts.jsx" 
+
+
+
 import ChordChart from "../component/Charts/ChordChart.jsx";  
 import DirectedChordDiagram from "../component/Charts/DirectedChordDiagram.jsx"; 
 import DirectedChordDiagram1 from "../component/Charts/DirectedChordDiagram1.jsx";
@@ -78,7 +81,7 @@ import AreaWithMissingData from "../component/Charts/AreaWithMissingData.jsx";
 import StackedAreaChart from "../component/Charts/StackedAreaChart.jsx";
 import NormalizedStackedAreaChart from "../component/Charts/NormalizedStackedAreaChart.jsx";
 import USPopulationNormalized from "../component/Charts/USPopulationNormalized.jsx";
-import Streamgraph from "../component/Charts/Streamgraph.jsx";
+import Streamgraph from "../component/Charts/StreamGraph.jsx";
 import DifferenceChart from "../component/Charts/DifferenceChart.jsx";
 import BandChart from "../component/Charts/BandChart.jsx";
 import RidgelinePlot from "../component/Charts/RadialAreaChart.jsx";
@@ -625,9 +628,14 @@ return (
   <StackedHorizontalBarChart />
 </div>
 </div>
+<div style={{marginTop:40}}>
+  <StackedNormalizedBarChart />
+</div>
 
-<StackedNormalizedBarChart />
-<Divergingstackedbarchart  />
+<div style={{marginTop:40}}>
+  <Divergingstackedbarchart  />
+</div>
+
 
  <div style={{ padding: 20 }}>
       <MarimekkoChart />
@@ -704,9 +712,11 @@ return (
 <div style={{margin:40}}>
   <SeaIceExtent />
 </div>
+
 <div style={{margin:40}}>
   <AreaChart />
 </div>
+
 <div style={{margin:40}}>
   <AreaWithMissingData />
 </div>

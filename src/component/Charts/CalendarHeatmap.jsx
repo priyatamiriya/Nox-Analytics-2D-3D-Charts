@@ -9,7 +9,7 @@ export default function CalendarHeatmap() {
     if (hasRendered.current) return;
     hasRendered.current = true;
 
-    d3.select(ref.current).selectAll("*").remove();
+    d3.select(ref.current).selectAll("*").remove();  
 
     // 🔹 Sample daily data (GitHub contributions style)
     d3.csv(
@@ -103,3 +103,69 @@ export default function CalendarHeatmap() {
     </div>
   );
 }
+
+
+
+
+// import React, { useEffect, useState } from "react";
+// import Plot from "react-plotly.js";
+// import * as d3 from "d3";
+
+// export default function CalendarHeatmap3D() {
+//   const [plotData, setPlotData] = useState([]);
+
+//   useEffect(() => {
+//     d3.csv(
+//       "https://raw.githubusercontent.com/vega/vega-datasets/master/data/seattle-weather.csv",
+//       d => {
+//         const date = new Date(d.date);
+//         return {
+//           week: +d3.timeFormat("%U")(date),
+//           day: date.getDay(),
+//           value: +d.temp_max
+//         };
+//       }
+//     ).then(data => {
+//       const weeks = [...new Set(data.map(d => d.week))];
+//       const days = [...new Set(data.map(d => d.day))];
+
+//       const z = days.map(day =>
+//         weeks.map(week => {
+//           const match = data.find(
+//             d => d.week === week && d.day === day
+//           );
+//           return match ? match.value : 0;
+//         })
+//       );
+
+//       setPlotData([
+//         {
+//           type: "surface",
+//           x: weeks,
+//           y: days,
+//           z: z,
+//           colorscale: "YlOrRd"
+//         }
+//       ]);
+//     });
+//   }, []);
+
+//   return (
+//     <div>
+//       <h2>3D Calendar Heatmap</h2>
+
+//       <Plot
+//         data={plotData}
+//         layout={{
+//           width: 900,
+//           height: 600,
+//           scene: {
+//             xaxis: { title: "Week Number" },
+//             yaxis: { title: "Day (0=Sun)" },
+//             zaxis: { title: "Max Temperature" }
+//           }
+//         }}
+//       />
+//     </div>
+//   );
+// }

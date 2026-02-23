@@ -28,6 +28,7 @@
     "react-router-hash-link": "^2.4.3",
     "recharts": "^3.5.1",
     "tailwindcss": "^4.1.1",
+    "three": "^0.182.0",
     "topojson-client": "^3.1.0",
     "versor": "^0.2.0",
     "xlsx": "^0.18.5"

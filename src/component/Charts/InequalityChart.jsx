@@ -1,22 +1,45 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
+import * as THREE from "three";
+
+const THEMES = {
+  Light: { bg: "#ffffff", text: "#111", threeBg: 0xffffff },
+  Dark: { bg: "#020617", text: "#ffffff", threeBg: 0x020617 }
+};
+
+/* ✅ Color Options Added */
+const COLOR_OPTIONS = {
+  OrangeRed: { start: "#ff7f0e", end: "#d62728" },
+  BluePurple: { start: "#2563eb", end: "#7c3aed" },
+  GreenTeal: { start: "#22c55e", end: "#14b8a6" },
+  PinkSlate: { start: "#ec4899", end: "#475569" }
+};
 
 const InequalityChart = () => {
-  const ref = useRef();
+  const svgRef = useRef(null);
+  const threeRef = useRef(null);
 
+  const [view, setView] = useState("2D");
+  const [theme, setTheme] = useState("Light");
+  const [colorScheme, setColorScheme] = useState("OrangeRed"); // ✅ new state
+
+  /* ===================== 2D ===================== */
   useEffect(() => {
+    if (view !== "2D") return;
+
     const width = 928;
     const height = 640;
-    const marginTop = 24;
-    const marginRight = 10;
-    const marginBottom = 34;
-    const marginLeft = 40;
+    const marginTop = 40;
+    const marginRight = 20;
+    const marginBottom = 40;
+    const marginLeft = 60;
 
-    const startColor = "#ff7f0e";
-    const endColor = "#d62728";
+    const { start: startColor, end: endColor } =
+      COLOR_OPTIONS[colorScheme];
 
     d3.csv("/metros.csv", d3.autoType).then((data) => {
-      d3.select(ref.current).selectAll("*").remove();
+      const svg = d3.select(svgRef.current);
+      svg.selectAll("*").remove();
 
       const padLinear = ([x0, x1], k) => {
         const dx = (x1 - x0) * k / 2;
@@ -44,57 +67,13 @@ const InequalityChart = () => {
         )
         .range([height - marginBottom, marginTop]);
 
-      const arc = (x1, y1, x2, y2) => {
-        const r = Math.hypot(x2 - x1, y2 - y1) * 1.3;
-        return `
-          M ${x1},${y1}
-          A ${r},${r} 0 0,1 ${x2},${y2}
-        `;
-      };
-
-      const svg = d3.select(ref.current)
-        .append("svg")
+      svg
         .attr("viewBox", [0, 0, width, height])
-        .style("max-width", "100%")
-        .style("height", "auto");
+        .style("background", THEMES[theme].bg);
 
-      // Arrow
-      svg.append("defs")
-        .append("marker")
-        .attr("id", "arrow")
-        .attr("markerWidth", 10)
-        .attr("markerHeight", 10)
-        .attr("refX", 5)
-        .attr("refY", 2.5)
-        .attr("orient", "auto")
-        .append("path")
-        .attr("d", "M0,0v5l7,-2.5Z")
-        .attr("fill", endColor);
-
-      // Gradients
-      const defs = svg.append("defs");
-
-      data.forEach((d, i) => {
-        const grad = defs.append("linearGradient")
-          .attr("id", `grad-${i}`)
-          .attr("gradientUnits", "userSpaceOnUse")
-          .attr("x1", x(d.POP_1980))
-          .attr("x2", x(d.POP_2015))
-          .attr("y1", y(d.R90_10_1980))
-          .attr("y2", y(d.R90_10_2015));
-
-        grad.append("stop")
-          .attr("stop-color", startColor)
-          .attr("stop-opacity", 0.5);
-
-        grad.append("stop")
-          .attr("offset", "100%")
-          .attr("stop-color", endColor);
-      });
-
-      // Grid
+      /* GRID */
       svg.append("g")
-        .attr("stroke", "currentColor")
+        .attr("stroke", "#999")
         .attr("stroke-opacity", 0.1)
         .selectAll("line")
         .data(x.ticks())
@@ -105,7 +84,7 @@ const InequalityChart = () => {
         .attr("y2", height - marginBottom);
 
       svg.append("g")
-        .attr("stroke", "currentColor")
+        .attr("stroke", "#999")
         .attr("stroke-opacity", 0.1)
         .selectAll("line")
         .data(y.ticks())
@@ -115,31 +94,23 @@ const InequalityChart = () => {
         .attr("x1", marginLeft)
         .attr("x2", width - marginRight);
 
-      // X Axis
+      /* AXES */
       svg.append("g")
         .attr("transform", `translate(0,${height - marginBottom})`)
         .call(d3.axisBottom(x).ticks(width / 80, ".1s"))
-        .call(g => g.select(".domain").remove())
-        .append("text")
-        .attr("x", width)
-        .attr("y", 30)
-        .attr("fill", "currentColor")
-        .attr("text-anchor", "end")
-        .text("Population →");
+        .attr("color", THEMES[theme].text);
 
-      // Y Axis
       svg.append("g")
         .attr("transform", `translate(${marginLeft},0)`)
         .call(d3.axisLeft(y))
-        .call(g => g.select(".domain").remove())
-        .append("text")
-        .attr("x", -marginLeft)
-        .attr("y", 12)
-        .attr("fill", "currentColor")
-        .attr("text-anchor", "start")
-        .text("↑ Inequality");
+        .attr("color", THEMES[theme].text);
 
-      // Arcs
+      /* ARCS */
+      const arc = (x1, y1, x2, y2) => {
+        const r = Math.hypot(x2 - x1, y2 - y1) * 1.2;
+        return `M ${x1},${y1} A ${r},${r} 0 0,1 ${x2},${y2}`;
+      };
+
       svg.append("g")
         .attr("fill", "none")
         .selectAll("path")
@@ -153,47 +124,152 @@ const InequalityChart = () => {
             y(d.R90_10_2015)
           )
         )
-        .attr("stroke", (_, i) => `url(#grad-${i})`)
-        .attr("marker-end", "url(#arrow)")
-        .attr("stroke-linecap", "round");
+        .attr("stroke", endColor)
+        .attr("stroke-width", 2)
+        .attr("opacity", 0.85);
 
-      // Start points (1980)
+      /* START POINTS */
       svg.append("g")
         .selectAll("circle")
         .data(data)
         .join("circle")
         .attr("cx", d => x(d.POP_1980))
         .attr("cy", d => y(d.R90_10_1980))
-        .attr("r", 1.75)
-        .attr("fill", "currentColor")
-        .attr("opacity", 0.6);
-
-      // Labels
-      svg.append("g")
-        .attr("font-size", 10)
-        .attr("font-family", "sans-serif")
-        .attr("text-anchor", "middle")
-        .attr("stroke", "white")
-        .attr("stroke-width", 4)
-        .attr("paint-order", "stroke fill")
-        .selectAll("text")
-        .data(data.filter(d => d.highlight))
-        .join("text")
-        .attr("x", d => x(d.POP_2015))
-        .attr("y", d => y(d.R90_10_2015))
-        .attr("dy", d =>
-          d.R90_10_2015 > d.R90_10_1980 ? "-0.5em" : "1.2em"
-        )
-        .attr("fill", endColor)
-        .attr("font-weight", 600)
-        .text(d => d.nyt_display);
-        //background colour
-        svg.style("background", "#ffffff");
-
+        .attr("r", 3)
+        .attr("fill", startColor);
     });
-  }, []);
 
-  return <div ref={ref} />;
+  }, [view, theme, colorScheme]);
+
+
+
+  /* ===================== TRUE 3D ===================== */
+  useEffect(() => {
+    if (view !== "3D") return;
+
+    threeRef.current.innerHTML = "";
+
+    const width = 928;
+    const height = 640;
+
+    const { end } = COLOR_OPTIONS[colorScheme];
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(THEMES[theme].threeBg);
+
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 2000);
+    camera.position.set(0, 20, 60);
+    camera.lookAt(0, 5, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(width, height);
+    threeRef.current.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    scene.add(new THREE.DirectionalLight(0xffffff, 1));
+
+    const axes = new THREE.AxesHelper(30);
+    axes.position.set(0, 5, 0);
+    scene.add(axes);
+
+    d3.csv("/metros.csv", d3.autoType).then(data => {
+
+      const xScale = d3.scaleLinear()
+        .domain(d3.extent(data.flatMap(d => [d.POP_1980, d.POP_2015])))
+        .range([-25, 25]);
+
+      const yScale = d3.scaleLinear()
+        .domain(d3.extent(data.flatMap(d => [d.R90_10_1980, d.R90_10_2015])))
+        .range([0, 15]);
+
+      const zScale = d3.scaleLinear()
+        .domain(d3.extent(data, d => d.POP_2015 - d.POP_1980))
+        .range([-10, 10]);
+
+      data.forEach(d => {
+        const geometry = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(
+            xScale(d.POP_1980),
+            yScale(d.R90_10_1980),
+            0
+          ),
+          new THREE.Vector3(
+            xScale(d.POP_2015),
+            yScale(d.R90_10_2015),
+            zScale(d.POP_2015 - d.POP_1980)
+          )
+        ]);
+
+        const material = new THREE.LineBasicMaterial({
+          color: new THREE.Color(end)
+        });
+
+        scene.add(new THREE.Line(geometry, material));
+      });
+    });
+
+    const animate = () => {
+      requestAnimationFrame(animate);
+      scene.rotation.y += 0.003;
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => renderer.dispose();
+  }, [view, theme, colorScheme]);
+
+
+
+  return (
+    <div className="bg-white p-6 rounded shadow">
+
+      <h2
+        style={{
+          fontWeight: 700,
+          fontSize: "18px",
+          marginBottom: "14px",
+          textAlign: "center"
+        }}
+      >
+        Inequality Change: Population vs Income Gap (1980 → 2015)
+      </h2>
+
+      <div style={{ display: "flex", gap: 20, marginBottom: 12 }}>
+        <div>
+          <label style={{ fontWeight: 600 }}>View: </label>
+          <select value={view} onChange={e => setView(e.target.value)}>
+            <option value="2D">2D</option>
+            <option value="3D">3D</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={{ fontWeight: 600 }}>Theme: </label>
+          <select value={theme} onChange={e => setTheme(e.target.value)}>
+            {Object.keys(THEMES).map(t => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* ✅ NEW COLOR DROPDOWN */}
+        <div>
+          <label style={{ fontWeight: 600 }}>Colors: </label>
+          <select
+            value={colorScheme}
+            onChange={e => setColorScheme(e.target.value)}
+          >
+            {Object.keys(COLOR_OPTIONS).map(c => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {view === "2D" && <svg ref={svgRef} />}
+      {view === "3D" && <div ref={threeRef} />}
+    </div>
+  );
 };
 
 export default InequalityChart;

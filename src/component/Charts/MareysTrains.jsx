@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
+import * as THREE from "three";
 
 /* ---------- SAFE TIME PARSER ---------- */
 function parseAnyTime(t) {
@@ -11,34 +12,7 @@ function parseAnyTime(t) {
   return d3.timeParse("%I:%M %p")(t);
 }
 
-/* ---------- ROBUST FILTERS ---------- */
-function dayMatch(train, day) {
-  if (day === "all") return true;
-
-  const v = (train.days || "").toLowerCase();
-
-  if (day === "weekday") {
-    return (
-      v.includes("week") ||        // Weekday / Weekdays
-      v.includes("mon") ||         // Mon-Fri
-      v.includes("fri") ||         // Mon-Fri
-      v.includes("mon-fri") ||     // Mon-Fri
-      v.includes("monday")         // Monday-Friday
-    );
-  }
-
-  if (day === "saturday") {
-    return v.includes("sat");
-  }
-
-  if (day === "sunday") {
-    return v.includes("sun");
-  }
-
-  return true;
-}
-
-
+/* ---------- FILTER ---------- */
 function dirMatch(train, dir) {
   if (dir === "all") return true;
   const v = (train.direction || "").toLowerCase();
@@ -47,25 +21,27 @@ function dirMatch(train, dir) {
   return true;
 }
 
-const colors = {
-  B: "#c03e1d",
-  L: "#b77409",
-  N: "#222"
+const COLOR_THEMES = {
+  Classic: { B: "#c03e1d", L: "#b77409", N: "#222" },
+  Cool: { B: "#2563eb", L: "#0ea5e9", N: "#334155" },
+  Dark: { B: "#ef4444", L: "#f59e0b", N: "#111" }
 };
 
 export default function MareysTrains() {
   const svgRef = useRef();
+  const threeRef = useRef();
   const tooltipRef = useRef();
 
   const [data, setData] = useState(null);
-  const [day, setDay] = useState("all");
   const [dir, setDir] = useState("all");
+  const [view, setView] = useState("2D");
+  const [theme, setTheme] = useState("Classic");
 
   const width = 1100;
-  const height = 2200;
-  const margin = { top: 120, right: 30, bottom: 120, left: 60 };
+  const height = 800;
+  const margin = { top: 120, right: 60, bottom: 80, left: 80 };
 
-  /* ---------- LOAD DATA ---------- */
+  /* ================= LOAD DATA ================= */
   useEffect(() => {
     d3.text("/schedule.tsv").then(text => {
       const raw = d3.tsvParse(text);
@@ -81,7 +57,6 @@ export default function MareysTrains() {
         number: d.number,
         type: d.type,
         direction: d.direction || "",
-        days: d.days || "",
         stops: stations
           .map(s => ({
             station: s,
@@ -94,35 +69,22 @@ export default function MareysTrains() {
     });
   }, []);
 
-  /* ---------- INIT SVG (ONCE) ---------- */
+  /* ================= 2D VIEW ================= */
   useEffect(() => {
-    const svg = d3.select(svgRef.current)
-      .attr("viewBox", `0 0 ${width} ${height}`)
-      .style("background", "white")
-      .style("font", "10px sans-serif");
-
-    svg.append("g").attr("class", "x-axis");
-    svg.append("g").attr("class", "y-axis");
-    svg.append("g").attr("class", "grid-y");
-    svg.append("g").attr("class", "trains");
-    svg.append("g").attr("class", "dots");
-
-  }, []);
-
-  /* ---------- DRAW / UPDATE ---------- */
-  useEffect(() => {
-    if (!data) return;
+    if (!data || view !== "2D") return;
 
     const svg = d3.select(svgRef.current);
+    svg.selectAll("*").remove();
+
+    const colors = COLOR_THEMES[theme];
 
     const filtered = data.trains
-      .filter(d => dayMatch(d, day) && dirMatch(d, dir))
+      .filter(d => dirMatch(d, dir))
       .filter(d => d.stops.length >= 2);
 
-    /* ---------- SCALES ---------- */
     const x = d3.scaleLinear()
       .domain(d3.extent(data.stations, d => d.distance))
-      .range([margin.left + 10, width - margin.right]);
+      .range([margin.left, width - margin.right]);
 
     const start = new Date(2020, 0, 1, 4, 30);
     const end   = new Date(2020, 0, 2, 1, 30);
@@ -142,140 +104,162 @@ export default function MareysTrains() {
       .x(d => x(d.station.distance))
       .y(d => y(normalizeTime(d.time)));
 
-    /* ---------- Y GRID ---------- */
-    svg.select(".grid-y")
-      .attr("transform", `translate(${margin.left},0)`)
-      .call(
-        d3.axisLeft(y)
-          .ticks(d3.timeHour.every(1))
-          .tickSize(-(width - margin.left - margin.right))
-          .tickFormat("")
-      )
-      .selectAll("line")
-      .attr("stroke", "#ddd")
-      .attr("stroke-dasharray", "2,2");
+    svg
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .style("background", "#fff")
+      .style("font", "10px sans-serif");
 
-    /* ---------- Y AXIS ---------- */
-    svg.select(".y-axis")
-      .attr("transform", `translate(${margin.left},0)`)
-      .call(
-        d3.axisLeft(y)
-          .ticks(d3.timeHour.every(1))
-          .tickFormat(d3.timeFormat("%-I %p"))
-      )
-      .select(".domain")
-      ?.remove();
+    /* ---- TITLE ---- */
+    svg.append("text")
+      .attr("x", width / 2)
+      .attr("y", 50)
+      .attr("text-anchor", "middle")
+      .attr("font-size", 20)
+      .attr("font-weight", 700)
+      .text("Marey’s Train Schedule Diagram");
 
-    /* ---------- X AXIS ---------- */
-    svg.select(".x-axis")
-      .selectAll("*")
-      .remove();
-
-    svg.select(".x-axis")
-      .selectAll("g")
-      .data(data.stations)
-      .join("g")
-      .attr("transform", d => `translate(${x(d.distance)},0)`)
-      .call(g => g.append("line")
-        .attr("y1", margin.top)
-        .attr("y2", height - margin.bottom)
-        .attr("stroke-opacity", 0.2)
-        .attr("stroke-dasharray", "2,3"))
-      .call(g => g.append("text")
-        .attr("transform", `translate(0,${margin.top}) rotate(-90)`)
-        .attr("x", 10)
-        .attr("dy", "0.35em")
-        .text(d => d.name));
-
-    /* ---------- TRAIN LINES (UPDATE SAFE) ---------- */
-    svg.select(".trains")
+    /* ---- TRAIN LINES ---- */
+    svg.append("g")
       .selectAll("path")
-      .data(filtered, d => d.number)
-      .join(
-        enter => enter.append("path")
-          .attr("fill", "none")
-          .attr("stroke", d => colors[d.type] || "#444")
-          .attr("stroke-width", d => d.type === "B" ? 2.6 : 1.4)
-          .attr("opacity", 0.9)
-          .attr("d", d => line(d.stops)),
-        update => update
-          .attr("d", d => line(d.stops)),
-        exit => exit.remove()
-      );
+      .data(filtered)
+      .join("path")
+      .attr("fill", "none")
+      .attr("stroke", d => colors[d.type] || "#444")
+      .attr("stroke-width", d => d.type === "B" ? 2.6 : 1.4)
+      .attr("d", d => line(d.stops));
 
-    /* ---------- DOTS + HOVER ---------- */
-    const tooltip = d3.select(tooltipRef.current);
+    /* ---- LEGEND ---- */
+    const legend = svg.append("g")
+      .attr("transform", `translate(${width - 200}, ${margin.top})`);
 
-    svg.select(".dots")
-      .selectAll("circle")
-      .data(filtered.flatMap(d =>
-        d.stops.map(s => ({ ...s, train: d }))
-      ))
-      .join("circle")
-      .attr("cx", d => x(d.station.distance))
-      .attr("cy", d => y(normalizeTime(d.time)))
-      .attr("r", 3)
-      .attr("fill", "#111")
-      .on("mousemove", (event, d) => {
-        tooltip
-          .style("display", "block")
-          .style("left", event.pageX + 10 + "px")
-          .style("top", event.pageY + 10 + "px")
-          .html(
-            `<b>${d.train.number}</b><br/>
-             ${d.station.name}<br/>
-             ${d3.timeFormat("%I:%M %p")(d.time)}`
-          );
-      })
-      .on("mouseout", () => tooltip.style("display", "none"));
+    Object.entries(colors).forEach(([type, color], i) => {
+      const g = legend.append("g")
+        .attr("transform", `translate(0, ${i * 25})`);
 
-  }, [data, day, dir]);
+      g.append("line")
+        .attr("x1", 0)
+        .attr("x2", 25)
+        .attr("y1", 10)
+        .attr("y2", 10)
+        .attr("stroke", color)
+        .attr("stroke-width", 3);
 
-  /* ---------- UI ---------- */
+      g.append("text")
+        .attr("x", 35)
+        .attr("y", 14)
+        .text(
+          type === "B" ? "Bullet Train" :
+          type === "L" ? "Local Train" :
+          "Normal Train"
+        );
+    });
+
+  }, [data, dir, theme, view]);
+
+  /* ================= TRUE 3D VIEW ================= */
+  useEffect(() => {
+    if (!data || view !== "3D") return;
+
+    threeRef.current.innerHTML = "";
+
+    const colors = COLOR_THEMES[theme];
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xffffff);
+
+    const camera = new THREE.PerspectiveCamera(45, width / height, 1, 2000);
+    camera.position.set(0, 200, 600);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(width, height);
+    threeRef.current.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const light = new THREE.DirectionalLight(0xffffff, 0.6);
+    light.position.set(100, 200, 100);
+    scene.add(light);
+
+    /* ---- TRUE XYZ AXIS ---- */
+    scene.add(new THREE.AxesHelper(200));
+
+    const filtered = data.trains
+      .filter(d => dirMatch(d, dir))
+      .filter(d => d.stops.length >= 2);
+
+    filtered.forEach(train => {
+      const zDepth = train.direction.startsWith("n") ? 40 : -40;
+
+      const points = train.stops.map(s => {
+        const d = new Date(2020,0,1);
+        d.setHours(s.time.getHours(), s.time.getMinutes());
+        return new THREE.Vector3(
+          s.station.distance,
+          d.getHours()*10 + d.getMinutes()/6,
+          zDepth
+        );
+      });
+
+      const geometry = new THREE.BufferGeometry().setFromPoints(points);
+      const material = new THREE.LineBasicMaterial({
+        color: colors[train.type] || "#444"
+      });
+
+      const line = new THREE.Line(geometry, material);
+      scene.add(line);
+    });
+
+    const animate = () => {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    };
+    animate();
+
+  }, [data, dir, theme, view]);
+
+  /* ================= UI ================= */
   return (
     <div style={{ position: "relative" }}>
-      <div
-        style={{
-          position: "absolute",
-          top: 16,
-          left: 16,
-          zIndex: 10,
-          background: "#fff",
-          padding: "8px 12px",
-          borderRadius: 6,
-          boxShadow: "0 2px 6px rgba(0,0,0,.2)",
-          display: "flex",
-          gap: 8
-        }}
-      >
-        {/* <select value={day} onChange={e => setDay(e.target.value)}>
-         
-          <option value="weekday">Weekdays</option>
-          <option value="saturday">Saturday</option>
-          <option value="sunday">Sunday</option>
-        </select> */}
 
+      <div style={{
+        position: "absolute",
+        top: 16,
+        left: 16,
+        zIndex: 10,
+        background: "#fff",
+        padding: 10,
+        borderRadius: 6,
+        boxShadow: "0 2px 6px rgba(0,0,0,.2)",
+        display: "flex",
+        gap: 10
+      }}>
         <select value={dir} onChange={e => setDir(e.target.value)}>
-          <option value="all">Either Direction</option>
+          <option value="all">All Directions</option>
           <option value="north">Northbound</option>
           <option value="south">Southbound</option>
         </select>
+
+        <select value={theme} onChange={e => setTheme(e.target.value)}>
+          {Object.keys(COLOR_THEMES).map(t =>
+            <option key={t}>{t}</option>
+          )}
+        </select>
+
+        <select value={view} onChange={e => setView(e.target.value)}>
+          <option value="2D">2D</option>
+          <option value="3D">3D</option>
+        </select>
       </div>
 
-      <div
-        ref={tooltipRef}
-        style={{
-          position: "absolute",
-          display: "none",
-          background: "white",
-          border: "1px solid #ccc",
-          padding: "6px 8px",
-          fontSize: 12,
-          pointerEvents: "none"
-        }}
-      />
-
-      <svg ref={svgRef} />
+      {view === "2D" && <svg ref={svgRef} />}
+      {view === "3D" && (
+        <>
+          <h3 style={{ textAlign: "center", marginTop: 20 }}>
+            Marey’s Train Schedule – 3D View (Z = Direction Depth)
+          </h3>
+          <div ref={threeRef} />
+        </>
+      )}
     </div>
   );
 }
