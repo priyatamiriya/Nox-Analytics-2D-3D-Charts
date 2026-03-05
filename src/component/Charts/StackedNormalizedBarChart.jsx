@@ -30,7 +30,7 @@ const StackedNormalizedBarChart = ({
     const svg = d3.select(svgRef.current);
     svg.selectAll("*").remove();
 
-    const width = 1000;
+    const width = 950;
     const margin = { top: 50, right: 30, bottom: 20, left: 80 };
 
     const ageKeys = Object.keys(rows[0]).filter(k => k !== "name");

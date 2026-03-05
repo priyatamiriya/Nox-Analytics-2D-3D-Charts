@@ -84,7 +84,7 @@ import USPopulationNormalized from "../component/Charts/USPopulationNormalized.j
 import Streamgraph from "../component/Charts/StreamGraph.jsx";
 import DifferenceChart from "../component/Charts/DifferenceChart.jsx";
 import BandChart from "../component/Charts/BandChart.jsx";
-import RidgelinePlot from "../component/Charts/RadialAreaChart.jsx";
+import RidgelinePlot from "../component/Charts/RidgelinePlot.jsx";
 import HorizonChart from "../component/Charts/HorizonChart.jsx";
 import RealtimeHorizonChart from "../component/Charts/RealtimeHorizonChart.jsx";
 import Scatterplot from "../component/Charts/Scatterplot.jsx";
@@ -460,7 +460,9 @@ return (
         />
       </div>
       <div></div>
-      <div className="flex gap-6">
+
+
+{ <div className="flex gap-6">
         {/* Chart */}
         <div className="bg-white shadow-xl flex flex-col justify-between items-center w-[40%] rounded-lg p-6 border border-gray-200 mb-10">
           <div className="flex justify-center gap-2 items-center w-full mb-4">
@@ -494,7 +496,10 @@ return (
 
           </div>
         </div>
-      </div>
+      </div> }
+
+
+
       <h1 className="text-xl text-gray-500 font-bold mb-4">
         Overview of Work Breackdown Structure
       </h1>
@@ -716,7 +721,6 @@ return (
 <div style={{margin:40}}>
   <AreaChart />
 </div>
-
 <div style={{margin:40}}>
   <AreaWithMissingData />
 </div>
@@ -742,7 +746,7 @@ return (
 </div>
 
 <div style={{margin:40}}>
-  <RidgelinePlot />
+ <RidgelinePlot />
 </div>
 <div style={{margin:40}}>
   <HorizonChart />

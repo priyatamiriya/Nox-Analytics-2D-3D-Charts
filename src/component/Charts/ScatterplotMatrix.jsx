@@ -1,33 +1,57 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
+
+const THEMES = {
+  Light: { bg: "#ffffff", text: "#111", threeBg: 0xffffff },
+  Dark: { bg: "#020617", text: "#ffffff", threeBg: 0x020617 }
+};
+
+const PALETTES = {
+  Category10: d3.schemeCategory10,
+  Accent: d3.schemeAccent,
+  Dark2: d3.schemeDark2
+};
 
 export default function ScatterplotMatrix() {
-  const ref = useRef();
+  const ref2D = useRef();
+  const ref3D = useRef();
 
+  const [view, setView] = useState("2D");
+  const [theme, setTheme] = useState("Light");
+  const [palette, setPalette] = useState("Category10");
+
+  const columns = [
+    "culmen_length_mm",
+    "culmen_depth_mm",
+    "flipper_length_mm",
+    "body_mass_g"
+  ];
+
+  /* ======================= 2D MATRIX ======================= */
   useEffect(() => {
-    d3.csv("/penguins.csv", d3.autoType).then(raw => {
+    if (view !== "2D") return;
 
-      // ---- SAFETY FILTER (NO NaN / undefined) ----
-      const columns = [
-        "culmen_length_mm",
-        "culmen_depth_mm",
-        "flipper_length_mm",
-        "body_mass_g"
-      ];
+    const containerWidth = ref2D.current.parentElement.clientWidth;
+    const width = containerWidth - 40;
+    const padding = 28;
+    const size =
+      (width - (columns.length + 1) * padding) / columns.length + padding;
+    const height = width;
+
+    d3.select(ref2D.current).selectAll("*").remove();
+
+    d3.csv("/penguins.csv", d3.autoType).then(raw => {
 
       const data = raw.filter(d =>
         columns.every(c => typeof d[c] === "number" && !isNaN(d[c]))
       );
 
-      const width = 928;
-      const padding = 28;
-      const size =
-        (width - (columns.length + 1) * padding) / columns.length + padding;
-      const height = width;
+      if (!data.length) return;
 
-      d3.select(ref.current).selectAll("*").remove();
+      const species = [...new Set(data.map(d => d.species))];
 
-      // ---- SCALES ----
       const x = columns.map(col =>
         d3.scaleLinear()
           .domain(d3.extent(data, d => d[col]))
@@ -40,50 +64,29 @@ export default function ScatterplotMatrix() {
       );
 
       const color = d3.scaleOrdinal()
-        .domain([...new Set(data.map(d => d.species))])
-        .range(d3.schemeCategory10);
+        .domain(species)
+        .range(PALETTES[palette]);
 
-      // ---- SVG ----
-      const svg = d3.select(ref.current)
+      const svg = d3.select(ref2D.current)
         .append("svg")
         .attr("width", width)
         .attr("height", height)
-        .attr("viewBox", [-padding, 0, width, height])
-        .style("background", "#fff")
+        .style("background", THEMES[theme].bg)
         .style("font", "10px sans-serif");
 
-      // ---- AXES ----
-      const axisX = d3.axisBottom().ticks(6).tickSize(size * columns.length);
-      const axisY = d3.axisLeft().ticks(6).tickSize(-size * columns.length);
+      svg.append("text")
+        .attr("x", width / 2)
+        .attr("y", 20)
+        .attr("text-anchor", "middle")
+        .attr("font-weight", "bold")
+        .attr("fill", THEMES[theme].text)
+        .text("Penguins Scatterplot Matrix (2D)");
 
-      svg.append("g")
-        .selectAll("g")
-        .data(x)
-        .join("g")
-          .attr("transform", (_, i) => `translate(${i * size},0)`)
-          .each(function (scale) {
-            d3.select(this).call(axisX.scale(scale));
-          })
-          .call(g => g.select(".domain").remove())
-          .call(g => g.selectAll(".tick line").attr("stroke", "#ddd"));
-
-      svg.append("g")
-        .selectAll("g")
-        .data(y)
-        .join("g")
-          .attr("transform", (_, i) => `translate(0,${i * size})`)
-          .each(function (scale) {
-            d3.select(this).call(axisY.scale(scale));
-          })
-          .call(g => g.select(".domain").remove())
-          .call(g => g.selectAll(".tick line").attr("stroke", "#ddd"));
-
-      // ---- CELLS ----
       const cell = svg.append("g")
         .selectAll("g")
         .data(d3.cross(d3.range(columns.length), d3.range(columns.length)))
         .join("g")
-          .attr("transform", ([i, j]) => `translate(${i * size},${j * size})`);
+        .attr("transform", ([i, j]) => `translate(${i * size},${j * size})`);
 
       cell.append("rect")
         .attr("x", padding / 2)
@@ -98,25 +101,132 @@ export default function ScatterplotMatrix() {
           .selectAll("circle")
           .data(data)
           .join("circle")
-            .attr("cx", d => x[i](d[columns[i]]))
-            .attr("cy", d => y[j](d[columns[j]]))
-            .attr("r", 3.5)
-            .attr("fill", d => color(d.species))
-            .attr("fill-opacity", 0.7);
+          .attr("cx", d => x[i](d[columns[i]]))
+          .attr("cy", d => y[j](d[columns[j]]))
+          .attr("r", 3)
+          .attr("fill", d => color(d.species))
+          .attr("fill-opacity", 0.7);
       });
 
-      // ---- DIAGONAL LABELS ----
-      svg.append("g")
-        .style("font", "bold 10px sans-serif")
-        .selectAll("text")
-        .data(columns)
-        .join("text")
-          .attr("x", (_, i) => i * size + padding)
-          .attr("y", (_, i) => i * size + padding)
-          .attr("dy", "0.8em")
-          .text(d => d);
     });
-  }, []);
 
-  return <div ref={ref}></div>;
+  }, [view, theme, palette]);
+
+  /* ======================= 3D MATRIX ======================= */
+  useEffect(() => {
+    if (view !== "3D") return;
+
+    ref3D.current.innerHTML = "";
+
+    const containerWidth = ref3D.current.parentElement.clientWidth;
+    const width = containerWidth - 40;
+    const height = 500;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(THEMES[theme].threeBg);
+
+    const camera = new THREE.PerspectiveCamera(45, width / height, 1, 2000);
+    camera.position.set(200, 200, 200);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(width, height);
+    ref3D.current.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    scene.add(new THREE.AxesHelper(200));
+
+    d3.csv("/penguins.csv", d3.autoType).then(raw => {
+
+      const data = raw.filter(d =>
+        columns.every(c => typeof d[c] === "number" && !isNaN(d[c]))
+      );
+
+      if (!data.length) return;
+
+      const species = [...new Set(data.map(d => d.species))];
+      const color = d3.scaleOrdinal()
+        .domain(species)
+        .range(PALETTES[palette]);
+
+      const xScale = d3.scaleLinear()
+        .domain(d3.extent(data, d => d[columns[0]]))
+        .range([-80, 80]);
+
+      const yScale = d3.scaleLinear()
+        .domain(d3.extent(data, d => d[columns[1]]))
+        .range([-80, 80]);
+
+      const zScale = d3.scaleLinear()
+        .domain(d3.extent(data, d => d[columns[2]]))
+        .range([-80, 80]);
+
+      data.forEach(d => {
+        const geometry = new THREE.SphereGeometry(3, 16, 16);
+        const material = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(color(d.species))
+        });
+
+        const sphere = new THREE.Mesh(geometry, material);
+
+        sphere.position.x = xScale(d[columns[0]]);
+        sphere.position.y = yScale(d[columns[1]]);
+        sphere.position.z = zScale(d[columns[2]]);
+
+        scene.add(sphere);
+      });
+
+      camera.lookAt(0, 0, 0);
+
+      const animate = () => {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      };
+
+      animate();
+    });
+
+    return () => renderer.dispose();
+
+  }, [view, theme, palette]);
+
+  return (
+    <div className="bg-white p-6 rounded shadow overflow-hidden">
+
+      <h2 style={{
+        textAlign: "center",
+        fontWeight: 700,
+        marginBottom: 16,
+        color: THEMES[theme].text
+      }}>
+        Scatterplot Matrix – {view}
+      </h2>
+
+      <div style={{ display: "flex", gap: 20, marginBottom: 12 }}>
+        <select value={view} onChange={e => setView(e.target.value)}>
+          <option value="2D">2D</option>
+          <option value="3D">3D</option>
+        </select>
+
+        <select value={theme} onChange={e => setTheme(e.target.value)}>
+          {Object.keys(THEMES).map(t => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+
+        <select value={palette} onChange={e => setPalette(e.target.value)}>
+          {Object.keys(PALETTES).map(p => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+      </div>
+
+      {view === "2D" && <div ref={ref2D} />}
+      {view === "3D" && <div ref={ref3D} />}
+
+    </div>
+  );
 }

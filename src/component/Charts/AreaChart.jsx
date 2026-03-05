@@ -189,7 +189,7 @@ export default function AreaChart() {
         fontWeight: 700,
         marginBottom: 14
       }}>
-        Apple Stock Price – Area Chart
+        Apple Stock Price – Area Chart 
       </h2>
 
       {/* ===== CONTROLS ===== */}
@@ -205,7 +205,7 @@ export default function AreaChart() {
 
         <div>
           <label style={{ fontWeight: 600 }}>Theme: </label>
-          <select value={theme} onChange={e => setTheme(e.target.value)}>
+          <select value={theme} onChange={e => setTheme(e.target.value)}>  
             {Object.keys(THEMES).map(t => (
               <option key={t} value={t}>{t}</option>
             ))}
